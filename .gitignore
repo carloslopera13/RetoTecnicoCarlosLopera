@@ -1,0 +1,17 @@
+.gradle/
+build/
+/out/
+!gradle/wrapper/gradle-wrapper.jar
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+.env
+*.log
+
+# Material de trabajo fuera del repositorio
+analisis/
+reportes/
+.claude/
+enunciado-candidato.md

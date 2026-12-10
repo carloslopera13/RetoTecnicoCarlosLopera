@@ -1,0 +1,27 @@
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: siniestros-service
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      accept-float-as-int: false
+  http:
+    codecs:
+      max-in-memory-size: 64KB
+  r2dbc:
+    url: r2dbc:h2:mem:///siniestros;DB_CLOSE_DELAY=-1
+    username: ${DB_USUARIO:sa}
+    password: ${DB_CLAVE:}
+  sql:
+    init:
+      mode: always
+
+siniestros:
+  cifrado:
+    clave: ${SINIESTROS_CLAVE_CIFRADO}
