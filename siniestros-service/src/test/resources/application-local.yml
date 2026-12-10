@@ -1,0 +1,4 @@
+# Solo desarrollo y pruebas: clave de ejemplo sin valor real, fuera del jar. En cualquier otro entorno defina SINIESTROS_CLAVE_CIFRADO.
+siniestros:
+  cifrado:
+    clave: ${SINIESTROS_CLAVE_CIFRADO:Ki6VwwRC62eJ0e0CiuKh3dLvTct0wcUqOX5Fuy7Gpj0=}
