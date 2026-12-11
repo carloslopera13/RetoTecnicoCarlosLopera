@@ -25,3 +25,19 @@ spring:
 siniestros:
   cifrado:
     clave: ${SINIESTROS_CLAVE_CIFRADO}
+
+tesoreria:
+  url-base: http://localhost:8090
+  client-id: siniestros-service
+  client-secret: ${TESORERIA_CLIENT_SECRET}
+  timeout-conexion: 2s
+  timeout-respuesta: 12s
+  despachador:
+    habilitado: true
+    intervalo: 2s
+    lote: 10
+    espaciado: 100ms
+    max-intentos: 8
+    backoff-inicial: 10s
+    backoff-maximo: 120s
+    plazo-reclamo: 60s

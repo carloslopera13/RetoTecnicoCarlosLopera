@@ -62,3 +62,12 @@ CREATE TABLE orden_pago (
     CONSTRAINT uq_orden_pago_siniestro UNIQUE (siniestro_id),
     CONSTRAINT fk_orden_pago_siniestro FOREIGN KEY (siniestro_id) REFERENCES siniestro (id)
 );
+
+CREATE INDEX ix_orden_pago_pendiente ON orden_pago (estado, proximo_intento);
+
+CREATE TABLE solicitud_idempotente (
+    request_id   VARCHAR(64) PRIMARY KEY,
+    operacion    VARCHAR(12) NOT NULL,
+    siniestro_id VARCHAR(20) NOT NULL,
+    creado_en    TIMESTAMP   NOT NULL
+);
