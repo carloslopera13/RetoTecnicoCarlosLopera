@@ -4,6 +4,7 @@ plugins {
 }
 
 val archunitVersion = "1.4.2"
+val wiremockVersion = "3.13.2"
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webflux")
@@ -16,6 +17,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
     testImplementation("io.projectreactor:reactor-test")
     testImplementation("com.tngtech.archunit:archunit-junit5:$archunitVersion")
+    testImplementation("org.wiremock:wiremock-standalone:$wiremockVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -49,8 +51,10 @@ tasks.named("check") {
 }
 
 val claveCifradoSoloDesarrollo = "Ki6VwwRC62eJ0e0CiuKh3dLvTct0wcUqOX5Fuy7Gpj0="
+val secretoTesoreriaSoloDesarrollo = "secreto-solo-desarrollo"
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "local")
     environment("SINIESTROS_CLAVE_CIFRADO", System.getenv("SINIESTROS_CLAVE_CIFRADO") ?: claveCifradoSoloDesarrollo)
+    environment("TESORERIA_CLIENT_SECRET", System.getenv("TESORERIA_CLIENT_SECRET") ?: secretoTesoreriaSoloDesarrollo)
 }
