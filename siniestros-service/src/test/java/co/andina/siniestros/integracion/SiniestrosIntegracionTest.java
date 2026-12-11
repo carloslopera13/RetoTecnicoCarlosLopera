@@ -31,6 +31,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -256,14 +257,14 @@ class SiniestrosIntegracionTest {
         var cuerpo = """
                 {"placa":"%s","fecha_ocurrencia":"%s","cobertura_reportada":"PPD",
                  "valor_estimado_reparacion":2500000,"descripcion":"Golpe en puerta trasera"}""".formatted(placa, fechaOcurrencia);
-        return cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON).bodyValue(cuerpo).exchange();
+        return cliente.post().uri("/siniestros").header("X-Request-Id", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).bodyValue(cuerpo).exchange();
     }
 
     private WebTestClient.ResponseSpec liquidar(String id, String tipoDocumento, String documento) {
         var cuerpo = """
                 {"beneficiario":{"tipo_documento":"%s","numero_documento":"%s","nombre":"Beneficiario"},
                  "cuenta":{"banco":"Bancolombia","tipo":"AHORROS","numero":"%s"}}""".formatted(tipoDocumento, documento, CUENTA_TALLER);
-        return cliente.post().uri("/siniestros/{id}/liquidacion", id).contentType(MediaType.APPLICATION_JSON)
+        return cliente.post().uri("/siniestros/{id}/liquidacion", id).header("X-Request-Id", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
     }
 

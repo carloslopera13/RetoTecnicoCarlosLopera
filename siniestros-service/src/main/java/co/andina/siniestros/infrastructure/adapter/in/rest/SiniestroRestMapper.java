@@ -33,10 +33,10 @@ public final class SiniestroRestMapper {
         return new SiniestroRegistradoResponse(siniestro.id(), siniestro.estado().name());
     }
 
-    public static SolicitudLiquidacion aSolicitud(String siniestroId, LiquidacionRequest request) {
+    public static SolicitudLiquidacion aSolicitud(String requestId, String siniestroId, LiquidacionRequest request) {
         var beneficiario = request.beneficiario();
         var cuenta = request.cuenta();
-        return new SolicitudLiquidacion(siniestroId,
+        return new SolicitudLiquidacion(requestId, siniestroId,
                 new Beneficiario(beneficiario.tipoDocumento(), beneficiario.numeroDocumento(), beneficiario.nombre()),
                 new CuentaBancaria(cuenta.banco(), cuenta.tipo(), cuenta.numero()));
     }

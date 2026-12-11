@@ -31,6 +31,10 @@ public record Siniestro(
                 EstadoSiniestro.avisado, null, null, null);
     }
 
+    public Liquidacion liquidacion() {
+        return new Liquidacion(coberturaAplicada, deducible, valorAPagar);
+    }
+
     public void verificarLiquidable() {
         if (estado != EstadoSiniestro.avisado) {
             throw new SiniestroYaLiquidadoException(id);

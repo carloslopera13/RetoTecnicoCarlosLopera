@@ -6,5 +6,5 @@ import reactor.core.publisher.Mono;
 
 public interface RegistrarSiniestroUseCase {
 
-    Mono<Siniestro> registrar(AvisoSiniestro aviso);
+    Mono<Siniestro> registrar(String requestId, AvisoSiniestro aviso);
 }

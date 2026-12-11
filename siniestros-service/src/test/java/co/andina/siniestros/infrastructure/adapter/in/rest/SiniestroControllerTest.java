@@ -4,6 +4,7 @@ import co.andina.siniestros.application.port.in.LiquidarSiniestroUseCase;
 import co.andina.siniestros.application.port.in.RegistrarSiniestroUseCase;
 import co.andina.siniestros.application.port.in.SolicitudLiquidacion;
 import co.andina.siniestros.domain.exception.BeneficiarioNoCorrespondeException;
+import co.andina.siniestros.domain.exception.ClaveIdempotenciaEnUsoException;
 import co.andina.siniestros.domain.exception.FechaOcurrenciaFuturaException;
 import co.andina.siniestros.domain.exception.SiniestroNoEncontradoException;
 import co.andina.siniestros.domain.exception.SiniestroSinCoberturaException;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.when;
 @WebFluxTest(SiniestroController.class)
 class SiniestroControllerTest {
 
+    private static final String REQUEST_ID = "portal-asesores-0001";
     private static final String AVISO_VALIDO = """
             {"placa":"KLM482","fecha_ocurrencia":"2026-11-20","cobertura_reportada":"PPD",
              "valor_estimado_reparacion":2500000,"descripcion":"Golpe en puerta trasera"}""";
@@ -61,14 +63,14 @@ class SiniestroControllerTest {
         var siniestro = Siniestro.avisar("S-26-0009",
                 new AvisoSiniestro("KLM482", LocalDate.of(2026, 11, 20), Cobertura.PPD, 2_500_000L, "Golpe"),
                 "AU-100231", LocalDate.of(2026, 11, 20));
-        when(registrarSiniestro.registrar(any())).thenReturn(Mono.just(siniestro));
+        when(registrarSiniestro.registrar(any(), any())).thenReturn(Mono.just(siniestro));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(AVISO_VALIDO).exchange();
 
         respuesta.expectStatus().isCreated()
                 .expectBody().json("{\"id\":\"S-26-0009\",\"estado\":\"avisado\"}", true);
-        verify(registrarSiniestro).registrar(new AvisoSiniestro("KLM482", LocalDate.of(2026, 11, 20), Cobertura.PPD,
+        verify(registrarSiniestro).registrar(REQUEST_ID, new AvisoSiniestro("KLM482", LocalDate.of(2026, 11, 20), Cobertura.PPD,
                 2_500_000L, "Golpe en puerta trasera"));
     }
 
@@ -81,7 +83,7 @@ class SiniestroControllerTest {
             "{\"placa\":\"KLM482\",\"fecha_ocurrencia\":\"2026-11-20\",\"cobertura_reportada\":\"PPD\",\"valor_estimado_reparacion\":1,\"descripcion\":\" \"}",
             "{\"placa\":\"KLM482\",\"fecha_ocurrencia\":\"2026-11-20\",\"cobertura_reportada\":\"PPD\",\"descripcion\":\"x\"}"})
     void debeResponder400ConCamposInvalidos_cuandoElAvisoNoCumpleLaValidacion(String cuerpo) {
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isBadRequest()
@@ -93,7 +95,7 @@ class SiniestroControllerTest {
     void debeNombrarElCampoEnSnakeCase_cuandoFallaLaValidacion() {
         var cuerpo = "{\"placa\":\"KLM482\",\"fecha_ocurrencia\":\"2026-11-20\",\"cobertura_reportada\":\"PPD\",\"descripcion\":\"x\"}";
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isBadRequest()
@@ -106,7 +108,7 @@ class SiniestroControllerTest {
             "{\"placa\":\"KLM482\",\"fecha_ocurrencia\":\"20-11-2026\",\"cobertura_reportada\":\"PPD\",\"valor_estimado_reparacion\":1,\"descripcion\":\"x\"}",
             "{\"placa\":\"KLM482\",\"fecha_ocurrencia\":\"2026-11-20\",\"cobertura_reportada\":\"PPD\",\"valor_estimado_reparacion\":2500000.5,\"descripcion\":\"x\"}"})
     void debeResponder400_cuandoElCuerpoEsIlegible(String cuerpo) {
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isBadRequest()
@@ -115,9 +117,9 @@ class SiniestroControllerTest {
 
     @Test
     void debeResponder400_cuandoLaFechaDeOcurrenciaEsFutura() {
-        when(registrarSiniestro.registrar(any())).thenReturn(Mono.error(new FechaOcurrenciaFuturaException()));
+        when(registrarSiniestro.registrar(any(), any())).thenReturn(Mono.error(new FechaOcurrenciaFuturaException()));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(AVISO_VALIDO).exchange();
 
         respuesta.expectStatus().isBadRequest();
@@ -125,10 +127,10 @@ class SiniestroControllerTest {
 
     @Test
     void debeResponder422_cuandoElVehiculoNoTieneCobertura() {
-        when(registrarSiniestro.registrar(any()))
+        when(registrarSiniestro.registrar(any(), any()))
                 .thenReturn(Mono.error(new SiniestroSinCoberturaException(LocalDate.of(2026, 8, 18))));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(AVISO_VALIDO).exchange();
 
         respuesta.expectStatus().isEqualTo(422)
@@ -138,9 +140,9 @@ class SiniestroControllerTest {
 
     @Test
     void debeResponder422_cuandoLaPlacaNoEstaAsegurada() {
-        when(registrarSiniestro.registrar(any())).thenReturn(Mono.error(new VehiculoNoAseguradoException("ZZZ999")));
+        when(registrarSiniestro.registrar(any(), any())).thenReturn(Mono.error(new VehiculoNoAseguradoException("ZZZ999")));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(AVISO_VALIDO).exchange();
 
         respuesta.expectStatus().isEqualTo(422);
@@ -148,9 +150,9 @@ class SiniestroControllerTest {
 
     @Test
     void debeResponder500Generico_cuandoOcurreUnErrorInesperado() {
-        when(registrarSiniestro.registrar(any())).thenReturn(Mono.error(new IllegalStateException("detalle interno")));
+        when(registrarSiniestro.registrar(any(), any())).thenReturn(Mono.error(new IllegalStateException("detalle interno")));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(AVISO_VALIDO).exchange();
 
         respuesta.expectStatus().isEqualTo(500)
@@ -171,9 +173,9 @@ class SiniestroControllerTest {
     void debeResponder200ConDatosEnmascarados_cuandoLaLiquidacionEsExitosa() {
         var resultado = new ResultadoLiquidacion("S-26-0004", new Liquidacion(Cobertura.PPD, 6_100_000L, 54_900_000L),
                 EstadoPago.PENDIENTE, null, TALLER, CUENTA);
-        when(liquidarSiniestro.liquidar(new SolicitudLiquidacion("S-26-0004", TALLER, CUENTA))).thenReturn(Mono.just(resultado));
+        when(liquidarSiniestro.liquidar(new SolicitudLiquidacion(REQUEST_ID, "S-26-0004", TALLER, CUENTA))).thenReturn(Mono.just(resultado));
 
-        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(LIQUIDACION_VALIDA).exchange();
 
         respuesta.expectStatus().isOk().expectBody().json("""
@@ -194,7 +196,7 @@ class SiniestroControllerTest {
             "{\"beneficiario\":{\"tipo_documento\":\"NIT\",\"numero_documento\":\"900123456\",\"nombre\":\"T\"},\"cuenta\":{\"banco\":\"B\",\"tipo\":\"VISTA\",\"numero\":\"123456\"}}",
             "{\"beneficiario\":{\"tipo_documento\":\"NIT\",\"numero_documento\":\"900123456\",\"nombre\":\"T\"},\"cuenta\":{\"banco\":\"B\",\"tipo\":\"AHORROS\",\"numero\":\"123\"}}"})
     void debeResponder400SinEcoDeDatos_cuandoLaLiquidacionNoCumpleLaValidacion(String cuerpo) {
-        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isBadRequest()
@@ -207,7 +209,7 @@ class SiniestroControllerTest {
         var cuerpo = """
                 {"beneficiario":{"tipo_documento":"NIT","numero_documento":"12a","nombre":"T"}}""";
 
-        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isBadRequest().expectBody()
@@ -220,7 +222,7 @@ class SiniestroControllerTest {
     void debeResponder413_cuandoElCuerpoSuperaSesentaYCuatroKilobytes() {
         var cuerpo = AVISO_VALIDO.replace("Golpe en puerta trasera", "x".repeat(70 * 1024));
 
-        var respuesta = cliente.post().uri("/siniestros").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(cuerpo).exchange();
 
         respuesta.expectStatus().isEqualTo(413);
@@ -229,7 +231,7 @@ class SiniestroControllerTest {
 
     @Test
     void debeResponder400_cuandoElIdDeRutaNoTieneElFormato() {
-        var respuesta = cliente.post().uri("/siniestros/ABC/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/ABC/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(LIQUIDACION_VALIDA).exchange();
 
         respuesta.expectStatus().isBadRequest()
@@ -241,7 +243,7 @@ class SiniestroControllerTest {
     void debeResponder404_cuandoElSiniestroNoExiste() {
         when(liquidarSiniestro.liquidar(any())).thenReturn(Mono.error(new SiniestroNoEncontradoException("S-26-9999")));
 
-        var respuesta = cliente.post().uri("/siniestros/S-26-9999/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-9999/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(LIQUIDACION_VALIDA).exchange();
 
         respuesta.expectStatus().isNotFound();
@@ -251,7 +253,7 @@ class SiniestroControllerTest {
     void debeResponder409_cuandoElSiniestroYaFueLiquidado() {
         when(liquidarSiniestro.liquidar(any())).thenReturn(Mono.error(new SiniestroYaLiquidadoException("S-26-0001")));
 
-        var respuesta = cliente.post().uri("/siniestros/S-26-0001/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-0001/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(LIQUIDACION_VALIDA).exchange();
 
         respuesta.expectStatus().isEqualTo(409);
@@ -261,7 +263,7 @@ class SiniestroControllerTest {
     void debeResponder422SinDatosDelBeneficiario_cuandoElBeneficiarioNoEsElTomador() {
         when(liquidarSiniestro.liquidar(any())).thenReturn(Mono.error(new BeneficiarioNoCorrespondeException()));
 
-        var respuesta = cliente.post().uri("/siniestros/S-26-0005/liquidacion").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = cliente.post().uri("/siniestros/S-26-0005/liquidacion").header("X-Request-Id", REQUEST_ID).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(LIQUIDACION_VALIDA).exchange();
 
         respuesta.expectStatus().isEqualTo(422)
@@ -276,5 +278,53 @@ class SiniestroControllerTest {
         var texto = beneficiario + " " + cuenta;
 
         assertThat(texto).contains("Taller", "Bancolombia").doesNotContain("900123456", "05504821773019");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/siniestros", "/siniestros/S-26-0004/liquidacion"})
+    void debeResponder400_cuandoFaltaLaCabeceraXRequestId(String ruta) {
+        var cuerpo = ruta.endsWith("liquidacion") ? LIQUIDACION_VALIDA : AVISO_VALIDO;
+
+        var respuesta = cliente.post().uri(ruta).contentType(MediaType.APPLICATION_JSON).bodyValue(cuerpo).exchange();
+
+        respuesta.expectStatus().isBadRequest();
+        verifyNoInteractions(registrarSiniestro, liquidarSiniestro);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "id con espacios",
+            "id_con_guion_bajo"})
+    void debeResponder400ConElCampo_cuandoLaCabeceraXRequestIdEsInvalida(String requestId) {
+        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").header("X-Request-Id", requestId)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(LIQUIDACION_VALIDA).exchange();
+
+        respuesta.expectStatus().isBadRequest().expectBody().jsonPath("$.errores[0].campo").isEqualTo("request_id");
+        verifyNoInteractions(liquidarSiniestro);
+    }
+
+    @Test
+    void debeAceptarLaCabecera_cuandoTieneSesentaYCuatroCaracteres() {
+        var requestId = "a".repeat(64);
+        var siniestro = Siniestro.avisar("S-26-0009",
+                new AvisoSiniestro("KLM482", LocalDate.of(2026, 11, 20), Cobertura.PPD, 2_500_000L, "Golpe"),
+                "AU-100231", LocalDate.of(2026, 11, 20));
+        when(registrarSiniestro.registrar(any(), any())).thenReturn(Mono.just(siniestro));
+
+        var respuesta = cliente.post().uri("/siniestros").header("X-Request-Id", requestId)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(AVISO_VALIDO).exchange();
+
+        respuesta.expectStatus().isCreated();
+    }
+
+    @Test
+    void debeResponder409_cuandoLaXRequestIdSeUsoEnOtraOperacion() {
+        when(liquidarSiniestro.liquidar(any())).thenReturn(Mono.error(new ClaveIdempotenciaEnUsoException()));
+
+        var respuesta = cliente.post().uri("/siniestros/S-26-0004/liquidacion").header("X-Request-Id", REQUEST_ID)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(LIQUIDACION_VALIDA).exchange();
+
+        respuesta.expectStatus().isEqualTo(409);
     }
 }
