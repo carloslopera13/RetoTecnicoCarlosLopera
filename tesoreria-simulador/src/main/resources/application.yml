@@ -1,0 +1,25 @@
+server:
+  port: 8090
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: tesoreria-simulador
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      accept-float-as-int: false
+  http:
+    codecs:
+      max-in-memory-size: 64KB
+
+simulador:
+  client-id: siniestros-service
+  client-secret: ${TESORERIA_CLIENT_SECRET:secreto-solo-desarrollo}
+  token-ttl: 900s
+  latencia: 0ms
+  espera-504: 10000ms
+  retraso-registro-tras-504: 2000ms
+  limite-por-segundo: 20
